@@ -1,42 +1,33 @@
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, BookOpen, Clock, Star, Play, CheckCircle, Lock } from "lucide-react";
 import { EcoButton } from "@/components/ui/eco-button";
 import { EcoCard, EcoCardContent, EcoCardDescription, EcoCardHeader, EcoCardTitle } from "@/components/ui/eco-card";
 import { Badge } from "@/components/ui/badge";
 import { ProgressRing } from "@/components/ui/progress-ring";
+import { useAuth } from "@/lib/auth";
+import { progressApi, type LearningPathResponse, type UserProgressResponse, type ProgressStatsResponse, decodeJwtPayload } from "@/lib/progressApi";
 
-const lessonCategories = [
-  {
-    id: 1,
-    title: "Climate Change Basics",
-    description: "Understanding our changing planet",
-    lessons: 8,
-    completed: 6,
-    color: "text-primary",
-    bgColor: "bg-primary/10",
-    icon: "🌡️"
-  },
-  {
-    id: 2,
-    title: "Renewable Energy",
-    description: "Solar, wind, and clean power",
-    lessons: 6,
-    completed: 3,
-    color: "text-accent",
-    bgColor: "bg-accent/10",
-    icon: "⚡"
-  },
-  {
-    id: 3,
-    title: "Ocean Conservation",
-    description: "Protecting marine ecosystems",
-    lessons: 5,
-    completed: 0,
-    color: "text-success",
-    bgColor: "bg-success/10",
-    icon: "🌊"
-  }
-];
+// Mock data structure for learning paths
+interface MockLearningPath {
+  id: number;
+  title: string;
+  description: string;
+  totalLessons: number;
+  completedLessons: number;
+  icon: string;
+  color: string;
+  bgColor: string;
+  isCompleted: boolean;
+}
+
+// Mock user progress state
+interface MockUserProgress {
+  totalPoints: number;
+  totalCertificates: number;
+  completedPaths: number;
+  totalPaths: number;
+}
 
 const featuredLessons = [
   {
@@ -82,6 +73,201 @@ const featuredLessons = [
 ];
 
 export default function Lessons() {
+  const { token, user } = useAuth();
+  const [learningPaths, setLearningPaths] = useState<LearningPathResponse[]>([]);
+  const [userProgress, setUserProgress] = useState<UserProgressResponse[]>([]);
+  const [stats, setStats] = useState<ProgressStatsResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [userId, setUserId] = useState<number | null>(null);
+  
+  // Mock state for interactive functionality
+  const [mockLearningPaths, setMockLearningPaths] = useState<MockLearningPath[]>([
+    {
+      id: 1,
+      title: "Climate Change Basics",
+      description: "Understanding our changing planet",
+      totalLessons: 8,
+      completedLessons: 0,
+      icon: "🌡️",
+      color: "text-primary",
+      bgColor: "bg-primary/10",
+      isCompleted: false
+    },
+    {
+      id: 2,
+      title: "Renewable Energy",
+      description: "Solar, wind, and clean power",
+      totalLessons: 6,
+      completedLessons: 0,
+      icon: "⚡",
+      color: "text-accent",
+      bgColor: "bg-accent/10",
+      isCompleted: false
+    },
+    {
+      id: 3,
+      title: "Ocean Conservation",
+      description: "Protecting marine ecosystems",
+      totalLessons: 5,
+      completedLessons: 0,
+      icon: "🌊",
+      color: "text-success",
+      bgColor: "bg-success/10",
+      isCompleted: false
+    }
+  ]);
+  
+  const [mockUserProgress, setMockUserProgress] = useState<MockUserProgress>({
+    totalPoints: 2485,
+    totalCertificates: 3,
+    completedPaths: 0,
+    totalPaths: 3
+  });
+
+  // Extract user ID from JWT token
+  useEffect(() => {
+    if (token) {
+      const payload = decodeJwtPayload<any>(token);
+      if (payload && payload.userId) {
+        setUserId(payload.userId);
+      }
+    }
+  }, [token]);
+
+  // Load initial data
+  useEffect(() => {
+    if (userId && token) {
+      loadProgressData();
+    } else {
+      // Show static data when not authenticated
+      setLoading(false);
+    }
+  }, [userId, token]);
+
+  const loadProgressData = async () => {
+    if (!userId || !token) return;
+    
+    try {
+      setLoading(true);
+      
+      // Initialize user progress if needed
+      try {
+        await progressApi.initializeUserProgress(userId, token);
+      } catch (error) {
+        // User might already be initialized, continue
+        console.log("User already initialized or error:", error);
+      }
+
+      // Load all data in parallel
+      const [paths, progress, achievements] = await Promise.all([
+        progressApi.getAllLearningPaths(token),
+        progressApi.getUserProgress(userId, token),
+        progressApi.getProgressStats(userId, token)
+      ]);
+
+      setLearningPaths(paths);
+      setUserProgress(progress);
+      setStats(achievements);
+    } catch (error) {
+      console.error("Failed to load progress data:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePathButtonClick = async (pathId: number) => {
+    // Use mock data for interactive functionality
+    setMockLearningPaths(prevPaths => {
+      return prevPaths.map(path => {
+        if (path.id === pathId) {
+          const newCompletedLessons = Math.min(
+            path.completedLessons + Math.floor(Math.random() * 3) + 1, // Random increment 1-3 lessons
+            path.totalLessons
+          );
+          const isCompleted = newCompletedLessons >= path.totalLessons;
+          
+          return {
+            ...path,
+            completedLessons: newCompletedLessons,
+            isCompleted
+          };
+        }
+        return path;
+      });
+    });
+    
+    // Update user progress if a path was completed
+    setMockUserProgress(prevProgress => {
+      const updatedPaths = mockLearningPaths.map(path => {
+        if (path.id === pathId) {
+          const newCompletedLessons = Math.min(
+            path.completedLessons + Math.floor(Math.random() * 3) + 1,
+            path.totalLessons
+          );
+          return newCompletedLessons >= path.totalLessons;
+        }
+        return path.isCompleted;
+      });
+      
+      const newCompletedPaths = updatedPaths.filter(Boolean).length;
+      const wasJustCompleted = newCompletedPaths > prevProgress.completedPaths;
+      
+      return {
+        ...prevProgress,
+        completedPaths: newCompletedPaths,
+        totalPoints: wasJustCompleted ? prevProgress.totalPoints + 50 : prevProgress.totalPoints,
+        totalCertificates: wasJustCompleted ? prevProgress.totalCertificates + 1 : prevProgress.totalCertificates
+      };
+    });
+    
+    // If authenticated, also update backend
+    if (userId && token) {
+      try {
+        const increment = Math.floor(Math.random() * 21) + 15;
+        await progressApi.updateProgress(userId, {
+          pathId,
+          incrementPercent: increment
+        }, token);
+        await loadProgressData();
+      } catch (error) {
+        console.error("Failed to update backend progress:", error);
+      }
+    }
+  };
+
+  const handleFeaturedLessonClick = async (lessonId: number) => {
+    if (!userId || !token) return;
+    
+    try {
+      // Use lesson ID as path ID for featured lessons
+      await progressApi.updateProgress(userId, {
+        pathId: lessonId,
+        incrementPercent: 25
+      }, token);
+      
+      // Reload data to get updated progress
+      await loadProgressData();
+    } catch (error) {
+      console.error("Failed to update progress:", error);
+    }
+  };
+
+  // Use mock data for interactive display
+  const dynamicCategories = mockLearningPaths.map(path => ({
+    id: path.id,
+    title: path.title,
+    description: path.description,
+    lessons: path.totalLessons,
+    completed: path.completedLessons,
+    color: path.color,
+    bgColor: path.bgColor,
+    icon: path.icon,
+    isCompleted: path.isCompleted
+  }));
+
+  // Calculate completion percentage from mock data
+  const completionPercentage = Math.round((mockUserProgress.completedPaths / mockUserProgress.totalPaths) * 100);
+
   return (
     <div className="min-h-screen bg-background">
       <div className="container mx-auto px-4 py-8 max-w-7xl">
@@ -101,21 +287,21 @@ export default function Lessons() {
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-2xl font-bold text-white mb-2">Your Progress</h2>
-                <p className="text-white/80 mb-4">9 out of 19 lessons completed</p>
+                <p className="text-white/80 mb-4">{mockUserProgress.completedPaths} out of {mockUserProgress.totalPaths} learning paths completed</p>
                 <div className="flex items-center space-x-4">
                   <div className="flex items-center space-x-2">
                     <Star className="w-5 h-5 text-yellow-300" />
-                    <span className="text-white">+320 points earned</span>
+                    <span className="text-white">+{mockUserProgress.totalPoints} points earned</span>
                   </div>
                   <div className="flex items-center space-x-2">
                     <BookOpen className="w-5 h-5 text-white/80" />
-                    <span className="text-white">3 certificates</span>
+                    <span className="text-white">{mockUserProgress.totalCertificates} certificates</span>
                   </div>
                 </div>
               </div>
-              <ProgressRing progress={47} size={120}>
+              <ProgressRing progress={completionPercentage} size={120}>
                 <div className="text-center">
-                  <div className="text-2xl font-bold text-white">47%</div>
+                  <div className="text-2xl font-bold text-white">{completionPercentage}%</div>
                   <div className="text-xs text-white/80">Complete</div>
                 </div>
               </ProgressRing>
@@ -127,39 +313,43 @@ export default function Lessons() {
         <div className="mb-8">
           <h2 className="text-2xl font-bold mb-6">Learning Paths</h2>
           <div className="grid md:grid-cols-3 gap-6">
-            {lessonCategories.map((category, index) => (
-              <EcoCard 
-                key={category.id}
-                hover="glow"
-                className="cursor-pointer animate-bounce-in"
-                style={{animationDelay: `${0.3 + index * 0.1}s`}}
-              >
-                <EcoCardHeader>
-                  <div className={`text-4xl mb-3`}>{category.icon}</div>
-                  <EcoCardTitle className="text-xl">{category.title}</EcoCardTitle>
-                  <EcoCardDescription>{category.description}</EcoCardDescription>
-                </EcoCardHeader>
-                <EcoCardContent>
-                  <div className="flex items-center justify-between mb-4">
-                    <span className="text-sm text-muted-foreground">
-                      {category.completed}/{category.lessons} lessons
-                    </span>
-                    <Badge variant={category.completed === category.lessons ? "default" : "secondary"}>
-                      {Math.round((category.completed / category.lessons) * 100)}%
-                    </Badge>
-                  </div>
-                  <div className="w-full bg-muted rounded-full h-2 mb-4">
-                    <div 
-                      className={`h-2 rounded-full ${category.bgColor.replace('/10', '')}`}
-                      style={{width: `${(category.completed / category.lessons) * 100}%`}}
-                    />
-                  </div>
-                  <EcoButton variant="outline" className="w-full">
-                    {category.completed === 0 ? 'Start Learning' : 'Continue'}
-                    <ArrowRight className="ml-2 w-4 h-4" />
-                  </EcoButton>
-                </EcoCardContent>
-              </EcoCard>
+            {dynamicCategories.map((category, index) => (
+                <EcoCard 
+                  key={category.id}
+                  hover="glow"
+                  className="cursor-pointer animate-bounce-in"
+                  style={{animationDelay: `${0.3 + index * 0.1}s`}}
+                >
+                  <EcoCardHeader>
+                    <div className={`text-4xl mb-3`}>{category.icon}</div>
+                    <EcoCardTitle className="text-xl">{category.title}</EcoCardTitle>
+                    <EcoCardDescription>{category.description}</EcoCardDescription>
+                  </EcoCardHeader>
+                  <EcoCardContent>
+                    <div className="flex items-center justify-between mb-4">
+                      <span className="text-sm text-muted-foreground">
+                        {category.completed}/{category.lessons} lessons
+                      </span>
+                      <Badge variant={category.isCompleted ? "default" : "secondary"}>
+                        {Math.round((category.completed / category.lessons) * 100)}%
+                      </Badge>
+                    </div>
+                    <div className="w-full bg-muted rounded-full h-2 mb-4">
+                      <div 
+                        className={`h-2 rounded-full transition-all duration-500 ${category.bgColor.replace('/10', '')}`}
+                        style={{width: `${(category.completed / category.lessons) * 100}%`}}
+                      />
+                    </div>
+                    <EcoButton 
+                      variant={category.isCompleted ? "default" : "outline"}
+                      className="w-full"
+                      onClick={() => handlePathButtonClick(category.id)}
+                    >
+                      {category.isCompleted ? 'Completed!' : category.completed === 0 ? 'Start Learning' : 'Continue'}
+                      <ArrowRight className="ml-2 w-4 h-4" />
+                    </EcoButton>
+                  </EcoCardContent>
+                </EcoCard>
             ))}
           </div>
         </div>
@@ -209,6 +399,7 @@ export default function Lessons() {
                     variant={lesson.completed ? "outline" : "default"} 
                     className="w-full"
                     size="sm"
+                    onClick={() => handleFeaturedLessonClick(lesson.id)}
                   >
                     {lesson.completed ? (
                       <>Review Lesson</>

@@ -52,6 +52,19 @@ public class JwtProvider {
                 .compact();
     }
 
+    public String generateToken(String email, String role, String firstName, String lastName, Long userId) {
+        return Jwts.builder()
+                .setSubject(email)
+                .claim("role", role)
+                .claim("firstName", firstName)
+                .claim("lastName", lastName)
+                .claim("userId", userId)
+                .setIssuedAt(new Date())
+                .setExpiration(new Date(System.currentTimeMillis() + jwtExpiration))
+                .signWith(signingKey, SignatureAlgorithm.HS512)
+                .compact();
+    }
+
     public Claims parseClaims(String token) {
         return Jwts.parserBuilder()
                 .setSigningKey(signingKey)

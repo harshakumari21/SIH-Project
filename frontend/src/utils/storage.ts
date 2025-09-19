@@ -10,6 +10,11 @@ export interface UserProgress {
   completedQuizzes: QuizResult[];
   completedChallenges: string[];
   unlockedBadges: string[];
+  enrolledLessons?: string[]; // lesson ids
+  lessonProgress?: Record<string, number>; // id -> 0-100
+  learningPathProgress?: Record<string, number>; // path id -> 0-100
+  completedPaths?: string[]; // completed path ids
+  certificates?: number; // total certificates earned
 }
 
 export interface QuizResult {
@@ -49,14 +54,25 @@ const defaultProgress: UserProgress = {
     }
   ],
   completedChallenges: ['waste-segregation', 'energy-saving'],
-  unlockedBadges: ['first-steps', 'quiz-master', 'team-player', 'energy-saver', 'waste-warrior']
+  unlockedBadges: ['first-steps', 'quiz-master', 'team-player', 'energy-saver', 'waste-warrior'],
+  enrolledLessons: [],
+  lessonProgress: {},
+  learningPathProgress: {},
+  completedPaths: [],
+  certificates: 3
 };
 
 export const getUserProgress = (): UserProgress => {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored) {
-      const progress = JSON.parse(stored);
+      const progress: UserProgress = JSON.parse(stored);
+      // Backfill new fields for older saves
+      if (!Array.isArray(progress.enrolledLessons)) progress.enrolledLessons = [];
+      if (!progress.lessonProgress || typeof progress.lessonProgress !== 'object') progress.lessonProgress = {};
+      if (!progress.learningPathProgress || typeof progress.learningPathProgress !== 'object') progress.learningPathProgress = {};
+      if (!Array.isArray(progress.completedPaths)) progress.completedPaths = [];
+      if (typeof progress.certificates !== 'number') progress.certificates = 0;
       // Update streak based on last active date
       const today = new Date().toISOString().split('T')[0];
       const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
@@ -137,3 +153,56 @@ export const unlockBadge = (badgeId: string): UserProgress => {
   saveUserProgress(progress);
   return progress;
 };
+
+export function enrollInLesson(lessonId: string): UserProgress {
+  const progress = getUserProgress();
+  if (!progress.enrolledLessons!.includes(lessonId)) {
+    progress.enrolledLessons!.push(lessonId);
+    if (progress.lessonProgress![lessonId] == null) progress.lessonProgress![lessonId] = 0;
+    saveUserProgress(progress);
+  }
+  return progress;
+}
+
+export function updateLessonProgress(lessonId: string, percent: number): UserProgress {
+  const progress = getUserProgress();
+  const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+  progress.lessonProgress![lessonId] = clamped;
+  // Reward on completion
+  if (clamped === 100) {
+    progress.ecoPoints += 50; // simple reward rule
+    const newLevel = Math.floor(progress.ecoPoints / 300) + 1;
+    if (newLevel > progress.level) progress.level = newLevel;
+  }
+  saveUserProgress(progress);
+  return progress;
+}
+
+export function updateLearningPathProgress(pathId: string, incrementPercent: number): UserProgress {
+  const progress = getUserProgress();
+  const currentProgress = progress.learningPathProgress![pathId] || 0;
+  const newProgress = Math.min(100, currentProgress + incrementPercent);
+  progress.learningPathProgress![pathId] = newProgress;
+  
+  // Check for completion
+  if (newProgress >= 100 && !progress.completedPaths!.includes(pathId)) {
+    progress.completedPaths!.push(pathId);
+    progress.ecoPoints += 50; // +50 points for path completion
+    progress.certificates! += 1; // +1 certificate
+    const newLevel = Math.floor(progress.ecoPoints / 300) + 1;
+    if (newLevel > progress.level) progress.level = newLevel;
+  }
+  
+  saveUserProgress(progress);
+  return progress;
+}
+
+export function getLearningPathStats(): { totalPaths: number; completedPaths: number; totalCertificates: number; totalPoints: number } {
+  const progress = getUserProgress();
+  return {
+    totalPaths: 3, // Based on lessonCategories in Lessons.tsx
+    completedPaths: progress.completedPaths!.length,
+    totalCertificates: progress.certificates!,
+    totalPoints: progress.ecoPoints
+  };
+}

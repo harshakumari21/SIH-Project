@@ -57,6 +57,7 @@ services:
       - auth-service
     environment:
       - VITE_API_URL=http://auth-service:8081
+      - VITE_USER_API_URL=http://user-service:8082
     ports:
       - "5173:80"
 

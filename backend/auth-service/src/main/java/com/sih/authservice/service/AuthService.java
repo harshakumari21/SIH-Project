@@ -21,7 +21,7 @@ public class AuthService {
         if (!user.isEnabled()) {
             throw new RuntimeException("PENDING_APPROVAL");
         }
-        return jwtProvider.generateToken(user.getEmail(), user.getRole(), user.getFirstName(), user.getLastName());
+        return jwtProvider.generateToken(user.getEmail(), user.getRole(), user.getFirstName(), user.getLastName(), user.getId());
     }
 
     public String login(LoginRequest request) {
@@ -32,6 +32,6 @@ public class AuthService {
             throw new RuntimeException("Account not yet approved by Admin");
         }
 
-        return jwtProvider.generateToken(user.getEmail(), user.getRole(), user.getFirstName(), user.getLastName());
+        return jwtProvider.generateToken(user.getEmail(), user.getRole(), user.getFirstName(), user.getLastName(), user.getId());
     }
 }

@@ -9,8 +9,10 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getUserProgress } from "@/utils/storage";
+import { enrollInLesson, updateLessonProgress } from "@/utils/storage";
 import { useAuth } from "@/lib/auth";
 import { decodeJwtPayload } from "@/lib/api";
+import { fetchDynamicLearnings, getDefaultTopics, type DynamicLesson } from "@/lib/learnings";
 import { useNavigate } from "react-router-dom";
 
 const quickActions = [
@@ -37,11 +39,12 @@ const quickActions = [
   }
 ];
 
-const recentLessons = [
-  { id: 1, title: "Climate Change Basics", progress: 75, duration: "15 min", completed: false },
-  { id: 2, title: "Renewable Energy", progress: 100, duration: "20 min", completed: true },
-  { id: 3, title: "Waste Management", progress: 30, duration: "12 min", completed: false },
-  { id: 4, title: "Biodiversity Conservation", progress: 0, duration: "18 min", completed: false },
+// dynamic lessons state (replaces static recentLessons while keeping same UI)
+type LessonRow = { id: string | number; title: string; progress: number; duration: string; completed: boolean };
+
+// Placeholder initial list while fetching dynamic content
+const recentLessonsFallback: LessonRow[] = [
+  { id: "climate-change", title: "Climate Change Basics", progress: 0, duration: "10 min", completed: false },
 ];
 
 const upcomingChallenges = [
@@ -142,10 +145,60 @@ export default function StudentDashboard() {
   const navigate = useNavigate();
   const [displayName, setDisplayName] = useState<string>("");
   const [initials, setInitials] = useState<string>("ER");
+  const [recentLessons, setRecentLessons] = useState<LessonRow[]>(recentLessonsFallback);
+  const [loadingLessons, setLoadingLessons] = useState<boolean>(false);
 
   useEffect(() => {
     setProgress(getUserProgress());
   }, []);
+
+  // Load dynamic learnings from online sources (no UI change, data only)
+  useEffect(() => {
+    let mounted = true;
+    async function load() {
+      setLoadingLessons(true);
+      try {
+        const topics = getDefaultTopics();
+        const lessons: DynamicLesson[] = await fetchDynamicLearnings(topics);
+        if (!mounted) return;
+        const rows: LessonRow[] = lessons.map((l) => {
+          const id = l.id;
+          const percent = progress.lessonProgress?.[id] ?? 0;
+          const completed = percent >= 100;
+          return { id, title: l.title, progress: percent, duration: l.duration, completed };
+        });
+        setRecentLessons(rows);
+      } catch {
+        // Keep fallback
+      } finally {
+        if (mounted) setLoadingLessons(false);
+      }
+    }
+    load();
+    return () => { mounted = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Keep lesson rows in sync when progress changes (e.g., after actions)
+  useEffect(() => {
+    setRecentLessons((rows) => rows.map((r) => {
+      const pct = progress.lessonProgress?.[String(r.id)] ?? r.progress;
+      return { ...r, progress: pct, completed: pct >= 100 };
+    }));
+  }, [progress]);
+
+  function handleEnroll(lessonId: string | number) {
+    const updated = enrollInLesson(String(lessonId));
+    setProgress(updated);
+  }
+
+  function handleContinue(lessonId: string | number) {
+    // Simulate progress increment to demonstrate dynamic progress bar without UI changes
+    const current = progress.lessonProgress?.[String(lessonId)] ?? 0;
+    const next = Math.min(100, current + 25);
+    const updated = updateLessonProgress(String(lessonId), next);
+    setProgress(updated);
+  }
 
   useEffect(() => {
     if (token) {
@@ -460,9 +513,15 @@ export default function StudentDashboard() {
                             />
                           </div>
                         </div>
-                        <EcoButton size="sm" variant={lesson.completed ? "outline" : "default"}>
-                          {lesson.completed ? "Review" : "Continue"}
-                        </EcoButton>
+                        {progress.enrolledLessons?.includes(String(lesson.id)) ? (
+                          <EcoButton size="sm" variant={lesson.completed ? "outline" : "default"} onClick={() => handleContinue(lesson.id)}>
+                            {lesson.completed ? "Review" : "Continue"}
+                          </EcoButton>
+                        ) : (
+                          <EcoButton size="sm" onClick={() => handleEnroll(lesson.id)}>
+                            Enroll
+                          </EcoButton>
+                        )}
                       </div>
                     </div>
                   ))}
