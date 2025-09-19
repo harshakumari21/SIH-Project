@@ -94,10 +94,10 @@ const rewards = [
   },
   {
     id: 4,
-    title: "Premium Access",
-    description: "Unlock advanced features",
+    title: "Total Rewards Earned",
+    description: "Rewards earned across all categories",
     icon: Star,
-    value: "7 days left",
+    value: "₹2500",
     color: "text-purple-500",
     bgColor: "bg-purple-500/10",
     borderColor: "border-purple-500/20",
@@ -177,7 +177,7 @@ export default function StudentDashboard() {
             <div className="w-8 h-8 bg-gradient-success rounded-lg flex items-center justify-center">
               <Leaf className="w-5 h-5 text-success-foreground" />
             </div>
-            <span className="text-xl font-bold">EcoQuest Student</span>
+            <span className="text-xl font-normal text-foreground">Planet<span className="text-xl font-bold text-foreground">Pulse</span>Play</span>
           </div>
           
           <div className="flex items-center space-x-4">
@@ -353,9 +353,7 @@ export default function StudentDashboard() {
                         Manage your earned rewards and discover new opportunities
                       </EcoCardDescription>
                     </div>
-                    <Badge variant="secondary" className="text-sm">
-                      {rewards.filter(r => r.available).length} Available
-                    </Badge>
+                   
                   </div>
                 </EcoCardHeader>
                 <EcoCardContent>
@@ -426,27 +424,7 @@ export default function StudentDashboard() {
                     ))}
                   </div>
                   
-                  <div className="mt-6 pt-6 border-t">
-                    <div className="flex flex-col sm:flex-row gap-4 justify-between items-center">
-                      <div className="text-center sm:text-left">
-                        <h4 className="font-semibold">Total Rewards Value</h4>
-                        <p className="text-2xl font-bold text-primary">₹2,500+</p>
-                        <p className="text-sm text-muted-foreground">Across all categories</p>
-                      </div>
-                      <div className="flex gap-2">
-                        <Link to="/rewards">
-                          <EcoButton variant="outline" size="sm">
-                            View All Rewards
-                          </EcoButton>
-                        </Link>
-                        <Link to="/earn">
-                          <EcoButton size="sm">
-                            Earn More
-                          </EcoButton>
-                        </Link>
-                      </div>
-                    </div>
-                  </div>
+                 
                 </EcoCardContent>
               </EcoCard>
             </div>

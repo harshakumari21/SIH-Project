@@ -32,9 +32,10 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/lib/auth";
+import { api } from "@/lib/api";
 
 // Hardcoded admin email - only this email can access the admin dashboard
-const ADMIN_EMAIL = "admin@ecoquest.com";
+const ADMIN_EMAIL = "admin@ecoquest.local";
 
 // Mock data for demonstration
 const mockStats = {
@@ -75,6 +76,8 @@ export default function AdminDashboard() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedTab, setSelectedTab] = useState("overview");
   const [filteredUsers, setFilteredUsers] = useState(mockUsers);
+  const [pending, setPending] = useState<any[]>([]);
+  const [loadingPending, setLoadingPending] = useState(false);
 
   // Check if user is authorized admin
   if (!user || user.email !== ADMIN_EMAIL) {
@@ -103,6 +106,46 @@ export default function AdminDashboard() {
     );
     setFilteredUsers(filtered);
   }, [searchTerm]);
+
+  const refreshPending = async () => {
+    try {
+      setLoadingPending(true);
+      // @ts-ignore useAuth provides token via context
+      const token = (localStorage.getItem("ecoquest_auth_token") as string) || "";
+      const list = await api.listPending(token);
+      setPending(list);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoadingPending(false);
+    }
+  };
+
+  useEffect(() => {
+    if (selectedTab === 'pending') {
+      refreshPending();
+    }
+  }, [selectedTab]);
+
+  const handleApprove = async (id: number) => {
+    try {
+      const token = (localStorage.getItem("ecoquest_auth_token") as string) || "";
+      await api.approveUser(token, id);
+      await refreshPending();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handleReject = async (id: number) => {
+    try {
+      const token = (localStorage.getItem("ecoquest_auth_token") as string) || "";
+      await api.rejectUser(token, id);
+      await refreshPending();
+    } catch (e) {
+      console.error(e);
+    }
+  };
 
   const getStatusBadge = (status: string) => {
     const variants = {
@@ -247,11 +290,12 @@ export default function AdminDashboard() {
 
         {/* Main Content Tabs */}
         <Tabs value={selectedTab} onValueChange={setSelectedTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="users">Users</TabsTrigger>
             <TabsTrigger value="challenges">Challenges</TabsTrigger>
             <TabsTrigger value="activities">Activities</TabsTrigger>
+            <TabsTrigger value="pending">Pending Requests</TabsTrigger>
           </TabsList>
 
           {/* Overview Tab */}
@@ -473,6 +517,51 @@ export default function AdminDashboard() {
                     </div>
                   ))}
                 </div>
+              </EcoCardContent>
+            </EcoCard>
+          </TabsContent>
+
+          {/* Pending Requests Tab */}
+          <TabsContent value="pending" className="space-y-6">
+            <EcoCard>
+              <EcoCardHeader>
+                <div className="flex items-center justify-between">
+                  <EcoCardTitle>Pending Approvals</EcoCardTitle>
+                  <Badge variant="secondary">{pending.length} pending</Badge>
+                </div>
+              </EcoCardHeader>
+              <EcoCardContent>
+                {loadingPending ? (
+                  <div className="text-center text-muted-foreground py-8">Loading...</div>
+                ) : pending.length === 0 ? (
+                  <div className="text-center text-muted-foreground py-8">No pending approval requests.</div>
+                ) : (
+                  <div className="space-y-3">
+                    {pending.map((p) => (
+                      <div key={p.id} className="flex items-center justify-between p-4 border rounded-lg">
+                        <div className="flex items-center space-x-4">
+                          <Avatar className="w-10 h-10">
+                            <AvatarFallback>{(p.firstName?.[0] || p.email?.[0] || 'U').toUpperCase()}</AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <p className="font-medium">{p.firstName} {p.lastName} <span className="text-muted-foreground">({p.email})</span></p>
+                            <div className="flex items-center space-x-2 text-sm text-muted-foreground">
+                              <Badge variant="outline">{p.role}</Badge>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex space-x-2">
+                          <EcoButton size="sm" variant="outline" onClick={() => handleApprove(p.id)}>
+                            <UserCheck className="w-4 h-4 mr-1" /> Approve
+                          </EcoButton>
+                          <EcoButton size="sm" variant="destructive" onClick={() => handleReject(p.id)}>
+                            <UserX className="w-4 h-4 mr-1" /> Reject
+                          </EcoButton>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </EcoCardContent>
             </EcoCard>
           </TabsContent>

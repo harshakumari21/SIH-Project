@@ -60,4 +60,14 @@ public class UserController {
             return r;
         }).toList();
     }
+
+    @PutMapping("/{id}/approve")
+    public UserResponse approve(@PathVariable Long id) {
+        return userService.enableUser(id);
+    }
+
+    @DeleteMapping("/{id}")
+    public void reject(@PathVariable Long id) {
+        userRepository.deleteById(id);
+    }
 }

@@ -17,6 +17,10 @@ public class AuthService {
 
     public String registerStudent(SignUpRequest request) {
         UserResponse user = userClient.createWithRole(request);
+        // Issue token only for enabled users (students or admin-created)
+        if (!user.isEnabled()) {
+            throw new RuntimeException("PENDING_APPROVAL");
+        }
         return jwtProvider.generateToken(user.getEmail(), user.getRole(), user.getFirstName(), user.getLastName());
     }
 

@@ -4,6 +4,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useNavigate } from "react-router-dom";
 import { getRoleBasedDashboard } from "@/utils/roleRedirect";
+import { addPendingApproval, isUserApproved } from "@/utils/approvals";
 import { ArrowLeft, User, GraduationCap, Eye, EyeOff, Shield, Users } from "lucide-react";
 import { EcoButton } from "@/components/ui/eco-button";
 import { EcoCard, EcoCardContent, EcoCardDescription, EcoCardHeader, EcoCardTitle } from "@/components/ui/eco-card";
@@ -20,7 +21,7 @@ export default function Auth() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const { signin } = useAuth();
+  const { signin, signout } = useAuth();
   const navigate = useNavigate();
 
   async function handleSignup() {
@@ -32,9 +33,23 @@ export default function Auth() {
       
       // Get the role-based dashboard route
       const user = { role: roleUpper, email } as any;
+      // If role needs approval, add to pending and block immediate access
+      if ((roleUpper === 'TEACHER' || roleUpper === 'AMBASSADOR')) {
+        addPendingApproval(email, roleUpper as any);
+        alert('Your account is pending approval by the Admin. You will be able to login once approved.');
+        signout();
+        navigate('/');
+        return;
+      }
       const dashboardRoute = getRoleBasedDashboard(user);
       navigate(dashboardRoute);
-    } catch (e) {
+    } catch (e: any) {
+      const msg = (e?.message || "").toString();
+      if (msg.includes("PENDING_APPROVAL") || msg.toLowerCase().includes("pending") ) {
+        alert('Your account is pending approval by the Admin. You will be able to login once approved.');
+        navigate('/');
+        return;
+      }
       console.error(e);
       alert("Signup failed");
     } finally {
@@ -56,6 +71,12 @@ export default function Auth() {
         firstName: payload.firstName,
         lastName: payload.lastName
       };
+      // Block unapproved TEACHER/AMBASSADOR
+      if ((user.role === 'TEACHER' || user.role === 'AMBASSADOR') && !isUserApproved(user.email)) {
+        alert('Your account is pending approval by the Admin.');
+        signout();
+        return;
+      }
       const dashboardRoute = getRoleBasedDashboard(user);
       navigate(dashboardRoute);
     } catch (e) {
@@ -71,12 +92,12 @@ export default function Auth() {
       {/* Left Side - Illustration */}
       <div className="hidden lg:flex lg:w-1/2 bg-gradient-hero relative overflow-hidden">
         <div className="absolute inset-0 flex items-center justify-center">
-          <div className="text-center text-white p-8">
+          <div className="text-center text-white p-8 flex items-center justify-center flex-col">
             <div className="w-32 h-32 mx-auto mb-8 bg-white/20 rounded-full flex items-center justify-center backdrop-blur-sm">
               <GraduationCap className="w-16 h-16" />
             </div>
-            <h2 className="text-4xl font-bold mb-4">Welcome to EcoQuest</h2>
-            <p className="text-xl opacity-90 max-w-md">
+            <h2 className="text-4xl font-bold mb-4">Welcome to PlanetPulsePlay</h2>
+            <p className="text-xl opacity-90 max-w-md text-center">
               Join thousands of students and educators in the ultimate environmental learning adventure
             </p>
           </div>

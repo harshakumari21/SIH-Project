@@ -21,16 +21,25 @@ const STORAGE_KEY = "ecoquest_auth_token";
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
+  const [isHydrated, setIsHydrated] = useState(false);
 
   useEffect(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) setToken(saved);
+    setIsHydrated(true);
   }, []);
 
   const user = useMemo(() => {
     if (!token) return null;
     const payload = decodeJwtPayload<any>(token);
     if (!payload) return null;
+    // Optional: basic expiration handling if exp present
+    if (typeof payload.exp === "number") {
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (payload.exp < nowSec) {
+        return null;
+      }
+    }
     return {
       email: payload.sub,
       role: payload.role,
@@ -55,6 +64,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [token, user]
   );
 
+  // Avoid rendering children until hydration is complete to prevent flicker/logout
+  if (!isHydrated) return null;
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

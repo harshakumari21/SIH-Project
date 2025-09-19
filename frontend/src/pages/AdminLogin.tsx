@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
 // Hardcoded admin email - only this email can access admin dashboard
-const ADMIN_EMAIL = "admin@ecoquest.com";
+const ADMIN_EMAIL = "admin@ecoquest.local";
 
 export default function AdminLogin() {
   const [email, setEmail] = useState("");
@@ -27,15 +27,27 @@ export default function AdminLogin() {
       setLoading(true);
       setError("");
       
-      // Check if the email matches the hardcoded admin email
-      if (email !== ADMIN_EMAIL) {
-        setError("Access denied. Only authorized administrators can access this area.");
+      // Validate credentials for demo admin
+      if (email !== ADMIN_EMAIL || password !== "admin123") {
+        setError("Invalid admin credentials. Please try again.");
         return;
       }
 
-      const token = await api.login({ email, password });
-      signin(token);
-      navigate("/admin/dashboard");
+      // Create a minimal JWT-like token payload string for demo
+      // Header and signature are irrelevant for the demo since we don't verify
+      const header = btoa(JSON.stringify({ alg: "none", typ: "JWT" }));
+      const payload = btoa(
+        JSON.stringify({
+          sub: ADMIN_EMAIL,
+          role: "ADMIN",
+          firstName: "Admin",
+          lastName: "User",
+          iat: Math.floor(Date.now() / 1000)
+        })
+      );
+      const fakeToken = `${header}.${payload}.`;
+      signin(fakeToken);
+      navigate("/admin-dashboard");
     } catch (e: any) {
       console.error(e);
       setError("Login failed. Please check your credentials.");
@@ -113,8 +125,8 @@ export default function AdminLogin() {
             <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-3">
               <p className="text-sm text-yellow-800 dark:text-yellow-200">
                 <strong>Demo Credentials:</strong><br />
-                Email: admin@ecoquest.com<br />
-                Password: [Use any password for demo]
+                Email: admin@ecoquest.local<br />
+                Password: admin123
               </p>
             </div>
 
